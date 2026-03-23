@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>InCruise Captain</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Boogaloo&family=Nunito:wght@400;700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a1628;font-family:'Nunito',sans-serif;overflow:hidden;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;touch-action:none}
+canvas{display:block}
+#ui{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;z-index:10;pointer-events:none}
+.sb{background:rgba(0,20,60,0.75);border:2px solid rgba(100,200,255,0.25);border-radius:12px;padding:5px 12px;backdrop-filter:blur(4px)}
+.sl{font-size:9px;color:#7eb8d4;text-transform:uppercase;letter-spacing:1px}
+.sv{font-size:20px;font-weight:900;color:#fff;font-family:'Boogaloo',cursive;line-height:1}
+#lvlbar{position:fixed;top:58px;left:16px;right:16px;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;z-index:10;pointer-events:none}
+#lvlfill{height:100%;border-radius:3px;transition:width 0.3s;background:linear-gradient(90deg,#00aaff,#00ffaa)}
+#lvlname{position:fixed;top:68px;left:0;right:0;text-align:center;font-size:11px;color:rgba(100,200,255,0.7);letter-spacing:2px;z-index:10;pointer-events:none;text-transform:uppercase}
+#screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20;background:radial-gradient(ellipse at center,rgba(0,40,100,0.96),rgba(0,10,30,0.99));transition:opacity 0.4s;overflow-y:auto;padding:20px}
+#screen.hidden{opacity:0;pointer-events:none}
+.logo{font-family:'Boogaloo',cursive;font-size:44px;color:#fff;text-shadow:0 0 30px rgba(80,180,255,0.8),0 4px 0 rgba(0,60,120,1);letter-spacing:2px;margin-bottom:2px}
+.logo span{color:#4dd8f0}
+.tag{font-size:12px;color:#7eb8d4;letter-spacing:3px;text-transform:uppercase;margin-bottom:28px}
+.ship-anim{font-size:70px;margin-bottom:18px;animation:float 2s ease-in-out infinite;filter:drop-shadow(0 10px 20px rgba(0,150,255,0.4))}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12px) rotate(3deg)}}
+.btn{font-family:'Boogaloo',cursive;font-size:22px;letter-spacing:2px;color:#fff;background:linear-gradient(135deg,#0066cc,#0099ff);border:3px solid rgba(255,255,255,0.3);border-radius:50px;padding:12px 44px;cursor:pointer;box-shadow:0 8px 0 #004499,0 12px 30px rgba(0,100,255,0.4);transition:transform .1s,box-shadow .1s;margin:6px;-webkit-tap-highlight-color:transparent}
+.btn:active{transform:translateY(4px);box-shadow:0 4px 0 #004499}
+.btn.green{background:linear-gradient(135deg,#005522,#00aa44);box-shadow:0 8px 0 #003311}
+.btn.green:active{box-shadow:0 4px 0 #003311}
+#sco{font-family:'Boogaloo',cursive;font-size:72px;color:#4dd8f0;text-shadow:0 0 40px rgba(77,216,240,0.6);line-height:1;margin:8px 0}
+#rtitle{font-family:'Boogaloo',cursive;font-size:30px;color:#fff;margin-bottom:4px}
+#rsub{font-size:13px;color:#7eb8d4;margin-bottom:14px;text-align:center;padding:0 16px}
+.medal{font-size:56px;margin-bottom:8px}
+#lb{background:rgba(0,20,60,0.6);border:1px solid rgba(100,180,255,0.2);border-radius:16px;padding:10px 18px;margin:8px 0 14px;min-width:240px;max-width:300px}
+.lbt{font-size:10px;color:#4dd8f0;text-transform:uppercase;letter-spacing:2px;margin-bottom:6px;text-align:center}
+.lbr{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:13px}
+.lbr:last-child{border:none}
+.lbrank{color:#4dd8f0;font-weight:900;width:22px}
+.lbname{color:#fff;flex:1;padding:0 6px}
+.lbsc{color:#ffd700;font-weight:900;font-family:'Boogaloo',cursive}
+#hint{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10;font-size:12px;color:rgba(126,184,212,0.7);text-align:center;pointer-events:none;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+#popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'Boogaloo',cursive;font-size:40px;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,.8);pointer-events:none;opacity:0;z-index:30;text-align:center}
+#popup.show{animation:popAnim .9s ease-out forwards}
+@keyframes popAnim{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}30%{opacity:1;transform:translate(-50%,-60%) scale(1.3)}100%{opacity:0;transform:translate(-50%,-85%) scale(1)}}
+#lvlup{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);font-family:'Boogaloo',cursive;font-size:34px;color:#00ffaa;text-shadow:0 0 20px rgba(0,255,170,.8);pointer-events:none;opacity:0;z-index:30;text-align:center}
+#lvlup.show{animation:lvlAnim 1.6s ease-out forwards}
+@keyframes lvlAnim{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}20%{opacity:1;transform:translate(-50%,-55%) scale(1.2)}70%{opacity:1;transform:translate(-50%,-60%) scale(1)}100%{opacity:0;transform:translate(-50%,-80%) scale(.9)}}
+.lvlmap{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:320px;margin:10px 0}
+.lvldot{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900}
+.lvldot.done{background:#00aa44;color:#fff}
+.lvldot.current{background:#0099ff;color:#fff;box-shadow:0 0 10px rgba(0,153,255,.8)}
+.lvldot.locked{background:rgba(255,255,255,.08);color:rgba(255,255,255,.25)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div class="sb"><div class="sl">Очки</div><div class="sv" id="sUI">0</div></div>
+  <div class="sb"><div class="sl">Уровень</div><div class="sv" id="lUI">1/50</div></div>
+  <div class="sb"><div class="sl">Рекорд</div><div class="sv" id="bUI">0</div></div>
+</div>
+<div id="lvlbar"><div id="lvlfill" style="width:2%"></div></div>
+<div id="lvlname">⚓ Тихая гавань</div>
+<div id="popup">COMBO!</div>
+<div id="lvlup">⬆️ УРОВЕНЬ!</div>
+<div id="hint">👆 Касание / стрелки для управления</div>
+<div id="screen">
+  <div class="ship-anim">🛳️</div>
+  <div class="logo">InCruise <span>Captain</span></div>
+  <div class="tag">⚓ 50 уровней приключений ⚓</div>
+  <button class="btn" onclick="startGame()">🚢 Играть!</button>
+  <button class="btn green" onclick="showMap()">🗺️ Карта уровней</button>
+  <div id="lb"><div class="lbt">🏆 Рекорды</div><div id="lbrows"></div></div>
+</div>
+<script>
+// ── 50 LEVELS ─────────────────────────────────────────────────
+const LV=[
+  {n:1, name:"⚓ Тихая гавань",       th:"night",  iS:1.5,iR:90,cR:60,iC:1,wnd:0,   fog:0,   boss:0,tgt:100},
+  {n:2, name:"🌊 Лёгкие волны",       th:"night",  iS:1.8,iR:85,cR:58,iC:1,wnd:0.2, fog:0,   boss:0,tgt:160},
+  {n:3, name:"🌙 Ночной залив",       th:"night",  iS:2.0,iR:80,cR:56,iC:1,wnd:0.3, fog:0,   boss:0,tgt:230},
+  {n:4, name:"🌬️ Первый бриз",        th:"night",  iS:2.2,iR:76,cR:54,iC:2,wnd:0.4, fog:0,   boss:0,tgt:310},
+  {n:5, name:"⭐ Звёздный путь",      th:"night",  iS:2.4,iR:72,cR:52,iC:2,wnd:0.5, fog:0,   boss:0,tgt:400},
+  {n:6, name:"🌀 Первый вихрь",       th:"night",  iS:2.6,iR:68,cR:50,iC:2,wnd:0.6, fog:0.1, boss:0,tgt:500},
+  {n:7, name:"🌫️ Туманный пролив",   th:"night",  iS:2.8,iR:65,cR:48,iC:2,wnd:0.7, fog:0.2, boss:0,tgt:610},
+  {n:8, name:"🧊 Первый лёд",         th:"night",  iS:3.0,iR:62,cR:46,iC:3,wnd:0.6, fog:0.1, boss:0,tgt:730},
+  {n:9, name:"🌊 Штормовой бриз",    th:"storm",  iS:3.2,iR:58,cR:44,iC:3,wnd:0.8, fog:0.2, boss:0,tgt:860},
+  {n:10,name:"💀 Босс: Кит-убийца",  th:"storm",  iS:3.5,iR:54,cR:42,iC:3,wnd:0.8, fog:0.2, boss:1,tgt:1000},
+  {n:11,name:"❄️ Арктический ветер",  th:"arctic", iS:3.6,iR:53,cR:41,iC:3,wnd:1.0, fog:0.2, boss:0,tgt:1150},
+  {n:12,name:"🐧 Пингвиний край",     th:"arctic", iS:3.8,iR:51,cR:39,iC:3,wnd:1.0, fog:0.2, boss:0,tgt:1310},
+  {n:13,name:"🌨️ Снегопад",          th:"arctic", iS:4.0,iR:49,cR:38,iC:4,wnd:1.1, fog:0.3, boss:0,tgt:1480},
+  {n:14,name:"🧊 Ледяной лабиринт",  th:"arctic", iS:4.2,iR:47,cR:36,iC:4,wnd:1.1, fog:0.3, boss:0,tgt:1660},
+  {n:15,name:"⚡ Полярный шторм",    th:"arctic", iS:4.4,iR:45,cR:35,iC:4,wnd:1.2, fog:0.3, boss:0,tgt:1850},
+  {n:16,name:"🌌 Северное сияние",   th:"aurora", iS:4.6,iR:43,cR:33,iC:4,wnd:1.2, fog:0.2, boss:0,tgt:2050},
+  {n:17,name:"🏔️ Айсберговый путь",  th:"arctic", iS:4.8,iR:41,cR:32,iC:5,wnd:1.3, fog:0.3, boss:0,tgt:2260},
+  {n:18,name:"💨 Ледяной ветер",     th:"arctic", iS:5.0,iR:39,cR:31,iC:5,wnd:1.4, fog:0.4, boss:0,tgt:2480},
+  {n:19,name:"🌊 Полярный вихрь",    th:"storm",  iS:5.2,iR:37,cR:30,iC:5,wnd:1.4, fog:0.4, boss:0,tgt:2710},
+  {n:20,name:"👾 Босс: Кракен",      th:"storm",  iS:5.5,iR:35,cR:28,iC:5,wnd:1.5, fog:0.4, boss:1,tgt:2950},
+  {n:21,name:"🌴 Карибский бриз",    th:"tropic", iS:5.3,iR:37,cR:29,iC:4,wnd:1.0, fog:0.1, boss:0,tgt:3200},
+  {n:22,name:"🦜 Попугаи на борту",  th:"tropic", iS:5.5,iR:36,cR:28,iC:4,wnd:1.0, fog:0.1, boss:0,tgt:3460},
+  {n:23,name:"🌺 Цветочный ветер",   th:"tropic", iS:5.7,iR:35,cR:27,iC:5,wnd:1.1, fog:0.1, boss:0,tgt:3730},
+  {n:24,name:"🐢 Черепаший архипелаг",th:"tropic",iS:5.9,iR:34,cR:26,iC:5,wnd:1.1, fog:0.2, boss:0,tgt:4010},
+  {n:25,name:"⚡ Тропическая гроза", th:"storm",  iS:6.1,iR:32,cR:25,iC:5,wnd:1.3, fog:0.2, boss:0,tgt:4300},
+  {n:26,name:"🌊 Коралловый риф",    th:"tropic", iS:6.3,iR:31,cR:24,iC:6,wnd:1.2, fog:0.2, boss:0,tgt:4600},
+  {n:27,name:"🏝️ Тайный остров",     th:"tropic", iS:6.5,iR:30,cR:23,iC:6,wnd:1.3, fog:0.2, boss:0,tgt:4910},
+  {n:28,name:"🌀 Водоворот",          th:"storm",  iS:6.7,iR:29,cR:22,iC:6,wnd:1.4, fog:0.3, boss:0,tgt:5230},
+  {n:29,name:"🌪️ Тропический ураган",th:"storm",  iS:6.9,iR:28,cR:21,iC:7,wnd:1.5, fog:0.3, boss:0,tgt:5560},
+  {n:30,name:"🐉 Босс: Морской Змей",th:"storm",  iS:7.2,iR:26,cR:20,iC:7,wnd:1.5, fog:0.3, boss:1,tgt:5900},
+  {n:31,name:"🌅 Средиземный рассвет",th:"sunset", iS:7.0,iR:29,cR:22,iC:6,wnd:1.2, fog:0.1, boss:0,tgt:6250},
+  {n:32,name:"⛵ Парусная регата",   th:"sunset", iS:7.2,iR:28,cR:21,iC:6,wnd:1.2, fog:0.1, boss:0,tgt:6610},
+  {n:33,name:"🏛️ Греческий путь",    th:"sunset", iS:7.4,iR:27,cR:20,iC:7,wnd:1.3, fog:0.2, boss:0,tgt:6980},
+  {n:34,name:"🌋 Вулканический пролив",th:"sunset",iS:7.6,iR:26,cR:19,iC:7,wnd:1.3, fog:0.2, boss:0,tgt:7360},
+  {n:35,name:"🌊 Сирены зовут",      th:"sunset", iS:7.8,iR:25,cR:19,iC:7,wnd:1.4, fog:0.2, boss:0,tgt:7750},
+  {n:36,name:"⚓ Порт-Саид",         th:"sunset", iS:8.0,iR:24,cR:18,iC:8,wnd:1.4, fog:0.3, boss:0,tgt:8150},
+  {n:37,name:"🌙 Лунное море",       th:"night",  iS:8.2,iR:23,cR:17,iC:8,wnd:1.5, fog:0.3, boss:0,tgt:8560},
+  {n:38,name:"⚡ Шторм у Гибралтара",th:"storm",  iS:8.4,iR:22,cR:17,iC:8,wnd:1.6, fog:0.3, boss:0,tgt:8980},
+  {n:39,name:"🌀 Смерч над морем",   th:"storm",  iS:8.6,iR:21,cR:16,iC:9,wnd:1.7, fog:0.4, boss:0,tgt:9410},
+  {n:40,name:"🔱 Босс: Посейдон",    th:"storm",  iS:9.0,iR:19,cR:15,iC:9,wnd:1.7, fog:0.4, boss:1,tgt:9850},
+  {n:41,name:"🌌 Туманность морей",  th:"aurora", iS:8.8,iR:23,cR:17,iC:8,wnd:1.5, fog:0.5, boss:0,tgt:10300},
+  {n:42,name:"💫 Метеоритный дождь", th:"aurora", iS:9.1,iR:22,cR:16,iC:9,wnd:1.5, fog:0.5, boss:0,tgt:10760},
+  {n:43,name:"🌊 Чёрный океан",      th:"storm",  iS:9.4,iR:21,cR:15,iC:9,wnd:1.6, fog:0.5, boss:0,tgt:11230},
+  {n:44,name:"⚡ Молниевые врата",   th:"storm",  iS:9.7,iR:20,cR:14,iC:10,wnd:1.7,fog:0.5, boss:0,tgt:11710},
+  {n:45,name:"🔥 Огненный архипелаг",th:"sunset", iS:10.0,iR:19,cR:14,iC:10,wnd:1.8,fog:0.4, boss:0,tgt:12200},
+  {n:46,name:"🌀 Вихрь хаоса",      th:"storm",  iS:10.3,iR:18,cR:13,iC:11,wnd:1.9,fog:0.5, boss:0,tgt:12700},
+  {n:47,name:"💎 Алмазные воды",    th:"aurora", iS:10.6,iR:17,cR:12,iC:11,wnd:1.8,fog:0.4, boss:0,tgt:13210},
+  {n:48,name:"🌑 Тёмный меридиан",  th:"storm",  iS:10.9,iR:16,cR:11,iC:12,wnd:2.0,fog:0.6, boss:0,tgt:13730},
+  {n:49,name:"⚔️ Предфинальная битва",th:"storm", iS:11.3,iR:15,cR:10,iC:12,wnd:2.0,fog:0.6, boss:1,tgt:14260},
+  {n:50,name:"🏆 ФИНАЛ: Легенда!",   th:"aurora", iS:12.0,iR:13,cR:9, iC:13,wnd:1.5,fog:0.3, boss:1,tgt:14800},
+];
+
+const TH={
+  night: {sky:['#060d1f','#0a1a3a','#0d2a5a'],sea:['#0a3070','#062060','#020f30'],wc:'rgba(100,180,255,',stars:1},
+  storm: {sky:['#0a0a18','#151525','#1a1a35'],sea:['#051030','#030820','#010510'],wc:'rgba(80,120,200,', stars:0},
+  arctic:{sky:['#101828','#182030','#202840'],sea:['#082848','#061830','#041020'],wc:'rgba(150,210,255,',stars:1},
+  aurora:{sky:['#050e20','#0a1828','#082010'],sea:['#062040','#041828','#021010'],wc:'rgba(80,255,160,', stars:1},
+  tropic:{sky:['#0a1530','#102040','#152850'],sea:['#105090','#0a3870','#062050'],wc:'rgba(50,200,255,', stars:0},
+  sunset:{sky:['#1a0a20','#2a1030','#3a1525'],sea:['#301040','#200830','#100520'],wc:'rgba(255,120,80,', stars:0},
+};
+
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+function resize(){cv.width=window.innerWidth;cv.height=window.innerHeight}
+resize();window.addEventListener('resize',resize);
+
+let gst='start',score=0,best=parseInt(localStorage.getItem('ic_best')||'0');
+let li=0,fr=0,combo=0,lastC=0,raf;
+let unlocked=parseInt(localStorage.getItem('ic_lvl')||'1');
+const ship={x:0,y:0,vx:0,trail:[]};
+let icebergs=[],coins=[],parts=[],snow=[],lngs=[];
+let waves=[];
+document.getElementById('bUI').textContent=best;
+
+function lv(){return LV[Math.min(li,49)]}
+function th(){return TH[lv().th]}
+
+function initGame(){
+  score=0;fr=0;combo=0;lastC=0;
+  ship.x=cv.width/2;ship.y=cv.height-110;ship.vx=0;ship.trail=[];
+  icebergs=[];coins=[];parts=[];lngs=[];
+  waves=Array.from({length:7},(_,i)=>({y:cv.height*0.55+i*65,ph:i*0.9,amp:5+i*2,spd:0.012+i*0.004,al:0.06+i*0.035}));
+  snow=Array.from({length:60},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*2+0.5,vy:0.5+Math.random()*1.5,vx:(Math.random()-0.5)*0.5,al:Math.random()*0.5+0.2}));
+  updateUI();
+}
+
+function spawnIce(){
+  const l=lv(),cnt=(l.iC>1&&Math.random()<0.3)?2:1;
+  for(let i=0;i<cnt;i++){
+    const sz=26+Math.random()*44+li*0.4;
+    icebergs.push({x:Math.random()*(cv.width-80)+40,y:-sz-i*40,w:sz,h:sz*0.8,s:l.iS+(Math.random()-0.5),wo:Math.random()*Math.PI*2,dr:(Math.random()-0.5)*l.wnd});
+  }
+}
+
+function spawnCoin(){
+  const tp=[{e:'🪙',p:10+li,r:15},{e:'💎',p:35+li*2,r:17},{e:'⭐',p:22+li,r:15},{e:'🐚',p:16+li,r:14},{e:'🏅',p:55+li*3,r:17}];
+  const t=tp[Math.floor(Math.random()*tp.length)];
+  coins.push({x:Math.random()*(cv.width-80)+40,y:-20,s:1.4+li*0.04,bob:Math.random()*Math.PI*2,...t});
+}
+
+function spawnPart(x,y,col,n=8){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i+Math.random()*0.5,sp=2+Math.random()*4;
+    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:3+Math.random()*4,life:1,dec:0.04+Math.random()*0.03,col});
+  }
+}
+
+function drawBG(){
+  const t=th(),g=cx.createLinearGradient(0,0,0,cv.height*0.55);
+  g.addColorStop(0,t.sky[0]);g.addColorStop(0.5,t.sky[1]);g.addColorStop(1,t.sky[2]);
+  cx.fillStyle=g;cx.fillRect(0,0,cv.width,cv.height);
+  const gs=cx.createLinearGradient(0,cv.height*0.5,0,cv.height);
+  gs.addColorStop(0,t.sea[0]);gs.addColorStop(0.5,t.sea[1]);gs.addColorStop(1,t.sea[2]);
+  cx.fillStyle=gs;cx.fillRect(0,cv.height*0.5,cv.width,cv.height*0.5);
+}
+
+function drawStars(){
+  if(!th().stars)return;
+  for(let i=0;i<60;i++){
+    const x=(i*137.5)%cv.width,y=(i*97.3)%(cv.height*0.48),a=0.3+0.7*Math.sin(fr*0.03+i);
+    cx.globalAlpha=a;cx.fillStyle='rgba(200,230,255,0.8)';
+    cx.beginPath();cx.arc(x,y,0.5+Math.sin(i)*0.8,0,Math.PI*2);cx.fill();
+  }
+  cx.globalAlpha=1;
+}
+
+function drawMoon(){
+  const theme=lv().th;
+  if(theme==='tropic'||theme==='sunset'){
+    const sx=cv.width*0.8,sy=50,sg=cx.createRadialGradient(sx,sy,0,sx,sy,40);
+    sg.addColorStop(0,'rgba(255,220,100,0.9)');sg.addColorStop(0.5,'rgba(255,150,50,0.6)');sg.addColorStop(1,'transparent');
+    cx.fillStyle=sg;cx.beginPath();cx.arc(sx,sy,40,0,Math.PI*2);cx.fill();
+  }else{
+    const mx=cv.width*0.8,my=55;
+    cx.save();cx.shadowColor='rgba(200,230,255,0.5)';cx.shadowBlur=25;
+    cx.fillStyle='#ddeeff';cx.beginPath();cx.arc(mx,my,26,0,Math.PI*2);cx.fill();
+    cx.fillStyle=th().sky[0];cx.beginPath();cx.arc(mx+9,my-4,22,0,Math.PI*2);cx.fill();
+    cx.restore();
+  }
+}
+
+function drawAurora(){
+  if(lv().th!=='aurora')return;
+  for(let i=0;i<3;i++){
+    const y=cv.height*0.15+i*40;
+    const g=cx.createLinearGradient(0,y-20,0,y+20);
+    g.addColorStop(0,'transparent');
+    const cols=['0,255,120','0,200,255','200,0,255'];
+    g.addColorStop(0.5,`rgba(${cols[i]},${0.06+Math.sin(fr*0.02+i)*0.03})`);
+    g.addColorStop(1,'transparent');
+    cx.fillStyle=g;cx.beginPath();cx.moveTo(0,y);
+    for(let x=0;x<=cv.width;x+=10)cx.lineTo(x,y+Math.sin(x*0.008+fr*0.01+i)*25);
+    cx.lineTo(cv.width,y+40);cx.lineTo(0,y+40);cx.closePath();cx.fill();
+  }
+}
+
+function drawFog(){
+  const fog=lv().fog;if(fog<=0)return;
+  for(let i=0;i<3;i++){
+    const y=cv.height*(0.3+i*0.2)+Math.sin(fr*0.005+i)*30;
+    const fg=cx.createLinearGradient(0,y-50,0,y+50);
+    fg.addColorStop(0,'transparent');fg.addColorStop(0.5,`rgba(150,170,200,${fog*0.25})`);fg.addColorStop(1,'transparent');
+    cx.fillStyle=fg;cx.fillRect(0,y-50,cv.width,100);
+  }
+}
+
+function drawSnow(){
+  if(lv().th!=='arctic')return;
+  snow.forEach(s=>{
+    s.y+=s.vy;s.x+=s.vx;
+    if(s.y>cv.height)s.y=-5;if(s.x>cv.width)s.x=0;if(s.x<0)s.x=cv.width;
+    cx.beginPath();cx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    cx.fillStyle=`rgba(200,230,255,${s.al})`;cx.fill();
+  });
+}
+
+function drawLightnings(){
+  if(lv().th==='storm'&&Math.random()<0.005)lngs.push({x:Math.random()*cv.width,life:8});
+  lngs=lngs.filter(l=>{
+    l.life--;if(l.life<=0)return 0;
+    cx.strokeStyle=`rgba(200,220,255,${l.life/8})`;cx.lineWidth=2;
+    cx.beginPath();let y=0;cx.moveTo(l.x,0);
+    while(y<cv.height*0.5){y+=20+Math.random()*30;cx.lineTo(l.x+(Math.random()-0.5)*30,y)}
+    cx.stroke();return 1;
+  });
+}
+
+function drawWaves(){
+  waves.forEach(w=>{
+    w.ph+=w.spd;cx.beginPath();cx.moveTo(0,w.y);
+    for(let x=0;x<=cv.width;x+=8)cx.lineTo(x,w.y+Math.sin(x*0.015+w.ph)*w.amp);
+    cx.strokeStyle=`${th().wc}${w.al})`;cx.lineWidth=1.5;cx.stroke();
+  });
+}
+
+function drawShip(){
+  const {x,y}=ship,w=50,h=36;
+  cx.save();cx.translate(x,y);
+  cx.beginPath();cx.moveTo(-10,h*.8);cx.quadraticCurveTo(-30,h+10,-65,h+4);
+  cx.moveTo(10,h*.8);cx.quadraticCurveTo(30,h+10,65,h+4);
+  cx.strokeStyle='rgba(150,220,255,0.25)';cx.lineWidth=3;cx.stroke();
+  cx.beginPath();cx.moveTo(-w*.5,0);cx.lineTo(-w*.5,h*.6);cx.quadraticCurveTo(0,h+8,w*.5,h*.6);cx.lineTo(w*.5,0);cx.closePath();
+  cx.fillStyle='#1a4a8a';cx.fill();cx.strokeStyle='#4488cc';cx.lineWidth=2;cx.stroke();
+  cx.fillStyle='#2266aa';cx.fillRect(-w*.4,-h*.1,w*.8,h*.15);
+  cx.fillStyle='#ffffff';cx.fillRect(-w*.22,-h*.62,w*.44,h*.57);
+  cx.fillStyle='#e8f4ff';cx.fillRect(-w*.14,-h*.88,w*.28,h*.3);
+  [-0.12,0,0.12].forEach(dx=>{cx.beginPath();cx.arc(dx*w,-h*.47,4,0,Math.PI*2);cx.fillStyle='#ffe066';cx.fill()});
+  cx.fillStyle='#cc3300';cx.fillRect(-7,-h,14,h*.22);cx.fillStyle='#ff5500';cx.fillRect(-5,-h-5,10,7);
+  [0,1,2].forEach(i=>{const t=(fr*0.05+i*0.4)%1;cx.beginPath();cx.arc(-7+i*3,-h-12-t*28,5+t*7,0,Math.PI*2);cx.fillStyle=`rgba(180,180,200,${0.3-t*0.3})`;cx.fill()});
+  cx.strokeStyle='#888';cx.lineWidth=1;cx.beginPath();cx.moveTo(w*.14,-h*.88);cx.lineTo(w*.14,-h*1.18);cx.stroke();
+  cx.fillStyle='#ff4400';cx.beginPath();cx.moveTo(w*.14,-h*1.18);cx.lineTo(w*.38,-h*1.07);cx.lineTo(w*.14,-h*.96);cx.fill();
+  ship.trail.forEach((p,i)=>{const a=(i/ship.trail.length)*0.22;cx.beginPath();cx.arc(p.x-x,p.y-y+18,3,0,Math.PI*2);cx.fillStyle=`rgba(100,200,255,${a})`;cx.fill()});
+  cx.restore();
+}
+
+function drawIcebergs(){
+  icebergs.forEach(ic=>{
+    cx.save();cx.translate(ic.x,ic.y);
+    cx.beginPath();cx.ellipse(0,ic.h*.5,ic.w*.5,5,0,0,Math.PI*2);cx.fillStyle='rgba(0,30,80,0.4)';cx.fill();
+    cx.beginPath();cx.moveTo(-ic.w*.5,ic.h*.5);cx.lineTo(-ic.w*.3,0);cx.lineTo(0,-ic.h*.5);cx.lineTo(ic.w*.35,-ic.h*.2);cx.lineTo(ic.w*.5,ic.h*.5);cx.closePath();
+    const ig=cx.createLinearGradient(0,-ic.h*.5,0,ic.h*.5);ig.addColorStop(0,'#e0f4ff');ig.addColorStop(0.5,'#a0d8ef');ig.addColorStop(1,'#70b8d8');
+    cx.fillStyle=ig;cx.fill();cx.strokeStyle='#c0e8f8';cx.lineWidth=1.5;cx.stroke();
+    cx.beginPath();cx.moveTo(-ic.w*.1,-ic.h*.3);cx.lineTo(ic.w*.15,-ic.h*.1);cx.strokeStyle='rgba(255,255,255,0.7)';cx.lineWidth=2;cx.stroke();
+    cx.restore();
+  });
+}
+
+function drawCoins(){
+  coins.forEach(c=>{
+    c.bob+=0.08;cx.save();cx.translate(c.x,c.y+Math.sin(c.bob)*3);
+    cx.font=`${c.r*1.9}px serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(c.e,0,0);
+    cx.beginPath();cx.arc(0,0,c.r+5,0,Math.PI*2);cx.fillStyle='rgba(255,220,50,0.1)';cx.fill();
+    cx.restore();
+  });
+}
+
+function drawParts(){
+  parts.forEach(p=>{cx.beginPath();cx.arc(p.x,p.y,p.r*p.life,0,Math.PI*2);cx.fillStyle=p.col.replace('1)',`${p.life})`);cx.fill()});
+}
+
+function drawBossWarn(){
+  if(!lv().boss)return;
+  const a=0.5+0.5*Math.sin(fr*0.1);
+  cx.fillStyle=`rgba(255,0,0,${a*0.07})`;cx.fillRect(0,0,cv.width,cv.height);
+  cx.font='bold 13px Nunito';cx.fillStyle=`rgba(255,80,80,${a})`;cx.textAlign='center';
+  cx.fillText('⚠️ УРОВЕНЬ БОССА ⚠️',cv.width/2,cv.height-36);
+}
+
+function circ(cx2,cy,cr,rx,ry,rw,rh){
+  const nx=Math.max(rx,Math.min(cx2,rx+rw)),ny=Math.max(ry,Math.min(cy,ry+rh));
+  return(cx2-nx)**2+(cy-ny)**2<cr*cr;
+}
+
+function update(){
+  fr++;const l=lv();
+  if(keys['ArrowLeft']||keys['a'])ship.vx-=0.65;
+  if(keys['ArrowRight']||keys['d'])ship.vx+=0.65;
+  if(touchDrag!==null)ship.vx+=(touchDrag-ship.x)*0.13;
+  ship.vx+=Math.sin(fr*0.02)*l.wnd*0.08;
+  ship.vx*=0.83;ship.x+=ship.vx;
+  ship.x=Math.max(26,Math.min(cv.width-26,ship.x));
+  ship.trail.push({x:ship.x,y:ship.y});
+  if(ship.trail.length>22)ship.trail.shift();
+  if(fr%Math.max(14,l.iR)===0)spawnIce();
+  if(fr%Math.max(20,l.cR)===0)spawnCoin();
+  icebergs=icebergs.filter(ic=>{
+    ic.y+=ic.s;ic.wo+=0.04;ic.x+=Math.sin(ic.wo)*0.5+ic.dr;
+    if(ic.y>cv.height+60)return 0;
+    if(circ(ship.x,ship.y,20,ic.x-ic.w*.5,ic.y-ic.h*.5,ic.w,ic.h)){spawnPart(ship.x,ship.y,'rgba(100,200,255,',14);endGame();return 0}
+    return 1;
+  });
+  coins=coins.filter(c=>{
+    c.y+=c.s;if(c.y>cv.height+30)return 0;
+    const dx=ship.x-c.x,dy=ship.y-c.y;
+    if(Math.sqrt(dx*dx+dy*dy)<c.r+26){
+      combo++;const mul=combo>=5?3:combo>=3?2:1,pts=c.p*mul;
+      score+=pts;lastC=fr;
+      if(score>best){best=score;localStorage.setItem('ic_best',best);document.getElementById('bUI').textContent=best}
+      spawnPart(c.x,c.y,'rgba(255,220,50,',7);
+      if(combo>=3)showPopup(`${combo>=5?'🔥 MEGA':'⚡ COMBO'} x${combo}! +${pts}`);
+      updateUI();return 0;
+    }return 1;
+  });
+  if(fr-lastC>150)combo=0;
+  parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.12;p.life-=p.dec;return p.life>0});
+  if(score>=l.tgt&&li<49){
+    li++;if(li+1>unlocked){unlocked=li+1;localStorage.setItem('ic_lvl',unlocked)}
+    waves=Array.from({length:7},(_,i)=>({y:cv.height*0.55+i*65,ph:i*0.9,amp:5+i*2,spd:0.012+i*0.004,al:0.06+i*0.035}));
+    showLvlUp();updateUI();
+  }
+}
+
+function render(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  drawBG();drawAurora();drawStars();drawMoon();drawFog();drawSnow();drawLightnings();
+  drawWaves();drawIcebergs();drawCoins();drawShip();drawParts();drawBossWarn();
+}
+
+function updateUI(){
+  const l=lv();
+  document.getElementById('sUI').textContent=score;
+  document.getElementById('lUI').textContent=`${l.n}/50`;
+  document.getElementById('lvlname').textContent=l.name;
+  const prev=li>0?LV[li-1].tgt:0,pct=Math.min(100,((score-prev)/(l.tgt-prev))*100);
+  document.getElementById('lvlfill').style.width=Math.max(2,pct)+'%';
+  const clr={night:'#00aaff',storm:'#ff4444',arctic:'#88ddff',aurora:'#00ffaa',tropic:'#00ddff',sunset:'#ff8844'};
+  document.getElementById('lvlfill').style.background=`linear-gradient(90deg,${clr[l.th]||'#00aaff'},rgba(255,255,255,0.5))`;
+}
+
+function tick(){if(gst!=='playing')return;update();render();raf=requestAnimationFrame(tick)}
+
+function startGame(){
+  document.getElementById('screen').classList.add('hidden');
+  document.getElementById('hint').style.display='block';
+  gst='playing';li=0;initGame();tick();
+}
+
+function endGame(){
+  gst='dead';cancelAnimationFrame(raf);
+  const s=score,l=lv();
+  const medal=s>=9000?'🏆':s>=5000?'🥇':s>=2500?'🥈':s>=700?'🥉':'⛵';
+  const titles=[
+    [0,699,'Начинающий Капитан','Первые шаги в море — продолжайте!'],
+    [700,2499,'Опытный Штурман','Хорошая работа! Вы познали море!'],
+    [2500,4999,'Морской Волк','Потрясающая игра, настоящий моряк!'],
+    [5000,8999,'Легенда Морей','Вы покорили океаны! Невероятно!'],
+    [9000,99999,'🌊 ВЕЛИКИЙ КАПИТАН','НЕПРЕВЗОЙДЁННЫЙ! Вы — легенда InCruises!'],
+  ];
+  let title='',sub='';for(const[mn,mx,t,d]of titles){if(s>=mn&&s<=mx){title=t;sub=d;break}}
+  saveLB(s,l.n);
+  document.getElementById('screen').innerHTML=`
+    <div class="medal">${medal}</div>
+    <div id="rtitle">${title}</div>
+    <div id="sco">${s}</div>
+    <div id="rsub">${sub}</div>
+    <div style="font-size:13px;color:#4dd8f0;margin-bottom:12px">Уровень: <b>${l.n}/50</b> — ${l.name}</div>
+    <div id="lb"><div class="lbt">🏆 Лучшие результаты</div><div id="lbr2"></div></div>
+    <button class="btn" onclick="startGame()">🔄 Снова!</button>
+    <button class="btn green" onclick="showMap()">🗺️ Карта</button>
+    <button class="btn" onclick="showStart()">🏠 Меню</button>
+  `;
+  document.getElementById('screen').classList.remove('hidden');
+  renderLB('lbr2');
+  if(window.TelegramGameProxy)TelegramGameProxy.shareScore();
+}
+
+function showStart(){
+  document.getElementById('screen').innerHTML=`
+    <div class="ship-anim">🛳️</div>
+    <div class="logo">InCruise <span>Captain</span></div>
+    <div class="tag">⚓ 50 уровней приключений ⚓</div>
+    <button class="btn" onclick="startGame()">🚢 Играть!</button>
+    <button class="btn green" onclick="showMap()">🗺️ Карта уровней</button>
+    <div id="lb"><div class="lbt">🏆 Рекорды</div><div id="lbrows"></div></div>
+  `;
+  document.getElementById('screen').classList.remove('hidden');
+  renderLB('lbrows');render();
+}
+
+function showMap(){
+  const zones=[{name:'⚓ Гавань',r:[0,9]},{name:'❄️ Арктика',r:[10,19]},{name:'🌴 Тропики',r:[20,29]},{name:'🌅 Средиземноморье',r:[30,39]},{name:'🌌 Финал',r:[40,49]}];
+  let html=`<div class="logo" style="font-size:30px">InCruise <span>Captain</span></div><div class="tag">🗺️ Карта 50 уровней</div><div class="lvlmap">`;
+  zones.forEach(z=>{
+    html+=`<div style="width:100%;text-align:center;font-size:10px;color:#7eb8d4;letter-spacing:2px;text-transform:uppercase;margin:6px 0 3px">${z.name}</div>`;
+    for(let i=z.r[0];i<=z.r[1];i++){
+      const l=LV[i],done=i+1<unlocked,cur=i+1===unlocked,cls=done?'done':cur?'current':'locked';
+      const ico=l.boss?'👾':done?'✓':cur?l.n:'🔒';
+      html+=`<div class="lvldot ${cls}" title="${l.name}">${ico}</div>`;
+    }
+  });
+  html+=`</div><div style="font-size:12px;color:#7eb8d4;margin:8px 0">Открыто: <b>${unlocked}/50</b></div>`;
+  html+=`<button class="btn" onclick="startGame()">🚢 Играть!</button><button class="btn green" onclick="showStart()">◀️ Назад</button>`;
+  document.getElementById('screen').innerHTML=html;
+  document.getElementById('screen').classList.remove('hidden');
+}
+
+function saveLB(s,lvn){
+  let lb=JSON.parse(localStorage.getItem('ic_lb')||'[]');
+  lb.push({name:'Ты',score:s,lvl:lvn});lb.sort((a,b)=>b.score-a.score);lb=lb.slice(0,5);
+  localStorage.setItem('ic_lb',JSON.stringify(lb));
+}
+function renderLB(id){
+  const el=document.getElementById(id);if(!el)return;
+  let lb=JSON.parse(localStorage.getItem('ic_lb')||'[]');
+  if(!lb.length){el.innerHTML='<div class="lbr"><span class="lbname" style="color:#7eb8d4">Сыграйте первым!</span></div>';return}
+  const m=['🥇','🥈','🥉','4️⃣','5️⃣'];
+  el.innerHTML=lb.map((r,i)=>`<div class="lbr"><span class="lbrank">${m[i]}</span><span class="lbname">${r.name} <span style="color:#7eb8d4;font-size:10px">Ур.${r.lvl}</span></span><span class="lbsc">${r.score}</span></div>`).join('');
+}
+
+const popEl=document.getElementById('popup');let popT;
+function showPopup(t){popEl.textContent=t;popEl.classList.remove('show');void popEl.offsetWidth;popEl.classList.add('show');clearTimeout(popT);popT=setTimeout(()=>popEl.classList.remove('show'),900)}
+const lvlEl=document.getElementById('lvlup');let lvlT;
+function showLvlUp(){const l=lv();lvlEl.innerHTML=`⬆️ УРОВЕНЬ ${l.n}!<br><span style="font-size:19px">${l.name}</span>`;lvlEl.classList.remove('show');void lvlEl.offsetWidth;lvlEl.classList.add('show');clearTimeout(lvlT);lvlT=setTimeout(()=>lvlEl.classList.remove('show'),1600)}
+
+const keys={};
+window.addEventListener('keydown',e=>{keys[e.key]=1;if(e.code==='Space'&&gst!=='playing')startGame()});
+window.addEventListener('keyup',e=>{keys[e.key]=0});
+let touchDrag=null;
+cv.addEventListener('touchstart',e=>{e.preventDefault();touchDrag=e.touches[0].clientX;document.getElementById('hint').style.display='none'},{passive:false});
+cv.addEventListener('touchmove',e=>{e.preventDefault();touchDrag=e.touches[0].clientX},{passive:false});
+cv.addEventListener('touchend',()=>{touchDrag=null});
+
+renderLB('lbrows');render();
+</script>
+</body>
+</html>
